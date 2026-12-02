@@ -9,7 +9,7 @@
 // Estratégia: network-first para HTML/CSS/JS (sempre a versão mais nova quando
 // há sinal; o cache só cobre a falta de sinal); cache-first só para imagens e
 // manifesto. Mudou a estratégia ou a lista? Suba a versão abaixo.
-var CACHE_NAME = 'moci-v1';
+var CACHE_NAME = 'moci-v2';
 var CACHE_ASSETS = [
   './',
   './index.html',

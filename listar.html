@@ -64,6 +64,11 @@
       </div>
     </div>
 
+    <p id="obm-voce" class="listar-obm-voce"></p>
+    <p class="listar-aviso">Distâncias em linha reta: não são trajeto pelas vias nem tempo de deslocamento.
+      <strong>“Distância de você”</strong> parte do aparelho usado na consulta, que pode estar longe do local da ocorrência.
+      <strong>“OBM mais próxima da edificação”</strong> parte da localização cadastrada da edificação e considera só as OBMs cadastradas no MOCI (área do CAT Sertão).
+      A OBM mais próxima não define a área de atendimento nem o despacho.</p>
     <p id="listar-resumo" class="listar-resumo"></p>
 
     <div class="table-wrap">
@@ -78,7 +83,7 @@
   <div class="bottom-inner">
     <img src="CAT-SERTAO-SEM-FUNDO.png" alt="">
     <div class="bottom-text">
-      <strong>Número de ocupações cadastradas: <span id="contagem-ocis">…</span></strong> — desenvolvido pelo CAT Sertão – Centro de Atividades Técnicas do Sertão
+      <strong>Número de ocupações cadastradas: <span id="contagem-ocis">…</span></strong> — desenvolvido pelo CAT Sertão – Centro de Atividades Técnicas do Sertão<br><span class="creditos">Idealização: Major QOC Rogério Alves · Realização: 1º Ten QOC Geraldo (CAT Sertão)</span>
     </div>
   </div>
 </footer>
@@ -112,7 +117,9 @@
     { cidade: 'Ouricuri', nome: 'Ouricuri — 5º GB 4ª SB', lat: -7.881320, lng: -40.082702 },
     { cidade: 'Petrolina', nome: 'Petrolina — 4º GB (sede/1ª SB)', lat: -9.390334, lng: -40.510325 },
     { cidade: 'Santa Maria da Boa Vista', nome: 'Santa Maria da Boa Vista — 4º GB 2ª SB', lat: -8.769837, lng: -39.763344 },
-    { cidade: 'Serra Talhada', nome: 'Serra Talhada — 3º GB (sede/1ª SB)', lat: -7.987167, lng: -38.311566 },
+    // Serra Talhada: quartel novo do 3º GB, coordenadas confirmadas pelo
+    // CAT Sertão em 02/12/2026 (antes: -7.987167, -38.311566, ~790 m ao sul).
+    { cidade: 'Serra Talhada', nome: 'Serra Talhada — 3º GB (sede/1ª SB)', lat: -7.980168, lng: -38.310329 },
     { cidade: 'Afogados da Ingazeira', nome: 'Afogados da Ingazeira — 3º GB 2ª SB', lat: -7.708544, lng: -37.605155 },
     { cidade: 'São José do Egito', nome: 'São José do Egito — 3º GB 3ª SB', lat: -7.472185, lng: -37.274272 },
     { cidade: 'Petrolândia', nome: 'Petrolândia — 3º GB 4ª SB', lat: -8.987030, lng: -38.221655 }
@@ -133,6 +140,8 @@
   var elFiltroEndereco = document.getElementById('filtro-endereco');
   var elFiltroNome = document.getElementById('filtro-nome');
   var elFiltroRegularidade = document.getElementById('filtro-regularidade');
+  var elObmVoce = document.getElementById('obm-voce');
+  var userLocInfo = null; // { precisao (m), hora } da última leitura do GPS; só em memória
 
   // listar.html sempre abre numa aba própria (window.open com nome fixo, ver
   // wireBotaoListar em app.js), então "window.opener" aponta pra aba do mapa
@@ -162,13 +171,22 @@
     return R * c;
   }
 
-  // Recebe a localização de origem (não o OCI da linha): o chefe da
-  // guarnição em deslocamento precisa comparar, a partir de onde ele está
-  // agora, se o ponto de água mais rápido é o OCI da linha ou o quartel
-  // mais próximo — por isso a distância do quartel também é medida a
-  // partir do GPS do dispositivo, e não do OCI.
+  // Coordenada utilizável: número finito dentro da faixa. Vazio/null não
+  // vira 0 (Number('') daria 0 e mandaria o ponto para o Atlântico).
+  function coordValida(lat, lng) {
+    if (lat === '' || lat == null || lng === '' || lng == null) return false;
+    lat = Number(lat); lng = Number(lng);
+    return isFinite(lat) && isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+  }
+
+  // OBM mais próxima de uma origem qualquer. É usada de dois jeitos, sempre
+  // com o referencial escrito na tela (relato do Maj Rogério Alves, 12/2026):
+  //  - origem = edificação da linha → "OBM mais próxima da edificação";
+  //  - origem = GPS do aparelho → quadro "OBM mais próxima de você", acima
+  //    da tabela (útil para a guarnição em deslocamento).
   function omeMaisProxima(origem) {
-    if (!origem || !OMES.length) return null;
+    if (!origem || !coordValida(origem.lat, origem.lng) || !OMES.length) return null;
+    origem = { lat: Number(origem.lat), lng: Number(origem.lng) };
     var melhor = null;
     OMES.forEach(function (ome) {
       var d = distanciaMetros(origem.lat, origem.lng, ome.lat, ome.lng);
@@ -177,9 +195,23 @@
     return melhor;
   }
 
+  // Até 1 km em metros; acima, em km com 1 casa. O valor numérico original
+  // continua sendo o usado para ordenar.
   function fmtDistancia(metros) {
-    if (metros == null) return '—';
-    return Math.round(metros).toLocaleString('pt-BR') + ' m';
+    if (metros == null || !isFinite(metros)) return 'indisponível';
+    if (metros < 1000) return Math.round(metros).toLocaleString('pt-BR') + ' m';
+    return (metros / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' km';
+  }
+
+  function renderObmVoce() {
+    if (!userLoc) {
+      elObmVoce.innerHTML = '📍 <strong>OBM mais próxima de você:</strong> indisponível (sem localização do aparelho).';
+      return;
+    }
+    var ome = omeMaisProxima(userLoc);
+    if (!ome) { elObmVoce.textContent = '📍 OBM mais próxima de você: indisponível.'; return; }
+    elObmVoce.innerHTML = '📍 <strong>OBM mais próxima de você:</strong> ' + escapeHtml(ome.nome) +
+      ', a ' + fmtDistancia(ome.distancia) + ' em linha reta.';
   }
 
   function listaHidrantes(p) {
@@ -200,11 +232,18 @@
     navigator.geolocation.getCurrentPosition(
       function (pos) {
         userLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        elLocStatus.textContent = '📍 Localização obtida — distâncias calculadas a partir daqui.';
+        userLocInfo = {
+          precisao: pos.coords.accuracy,
+          hora: new Date(pos.timestamp || Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        };
+        elLocStatus.textContent = '📍 Sua localização foi obtida às ' + userLocInfo.hora +
+          (isFinite(userLocInfo.precisao) ? ' (precisão aproximada de ' + Math.round(userLocInfo.precisao).toLocaleString('pt-BR') + ' m)' : '') +
+          ' — a lista está ordenada da mais próxima à mais distante de você.';
         renderizar();
       },
       function () {
         userLoc = null;
+        userLocInfo = null;
         elLocStatus.textContent = '📍 Não foi possível obter sua localização — distância indisponível, ordenando por nome.';
         renderizar();
       },
@@ -240,26 +279,26 @@
     // Sem login os dados vêm da leitura pública, que não traz quem cadastrou.
     var mostrarCadastrado = podeVisualizarLista(session);
     var visiveis = pontos.slice(0, limiteAtual);
-    var omeProxima = omeMaisProxima(userLoc);
 
     var totalTxt = pontos.length === 1 ? '1 ocupação encontrada' : pontos.length + ' ocupações encontradas';
     var distTxt = userLoc ? ', ordenados do mais próximo ao mais distante da sua localização' : ', ordenados por nome (localização indisponível)';
     elResumo.textContent = 'Mostrando ' + visiveis.length + ' de ' + totalTxt + distTxt + '.';
 
     var thead = '<thead><tr>' +
-      '<th>Nome</th><th>Endereço</th><th>Distância</th><th>Dist. Quartel mais próx.</th><th>Quartel</th><th>Capacidade RTI</th><th>Recalque e hidrantes</th><th>Sprinklers</th><th>Caldeira</th><th>AVCB</th>' +
+      '<th>Nome</th><th>Endereço</th><th>Distância de você</th><th>OBM mais próxima da edificação</th><th>Edificação → OBM</th><th>Capacidade RTI</th><th>Recalque e hidrantes</th><th>Sprinklers</th><th>Caldeira</th><th>AVCB</th>' +
       (mostrarCadastrado ? '<th>Cadastrado por</th>' : '') +
       (mostrarEditar ? '<th></th><th></th>' : '') +
       '</tr></thead>';
 
     var tbody = '<tbody>' + visiveis.map(function (p) {
-      var ome = omeProxima;
+      // Calculada a partir da edificação desta linha, nunca do GPS de quem consulta.
+      var ome = omeMaisProxima(p);
       return '<tr>' +
         '<td class="td-nome" title="' + escapeHtml(p.nome) + '">' + escapeHtml(p.nome) + '</td>' +
         '<td class="td-endereco">' + escapeHtml(enderecoDisplay(p)) + '</td>' +
         '<td class="td-distancia">' + fmtDistancia(p._distancia) + '</td>' +
-        '<td class="td-distancia" title="' + (ome ? escapeHtml(ome.nome) : '') + '">' + fmtDistancia(ome && ome.distancia) + '</td>' +
-        '<td>' + (ome ? 'Quartel ' + escapeHtml(ome.cidade) : '—') + '</td>' +
+        '<td>' + (ome ? escapeHtml(ome.nome) : 'indisponível') + '</td>' +
+        '<td class="td-distancia">' + fmtDistancia(ome && ome.distancia) + '</td>' +
         '<td class="td-distancia">' + fmtNumberBR(p.capacidade_litros, 0) + ' L</td>' +
         '<td>' + escapeHtml(listaHidrantes(p)) + '</td>' +
         '<td>' + (p.possui_sprinkler === 'SIM' ? 'Sim' : 'Não') + '</td>' +
@@ -372,6 +411,8 @@
         'Pavimentos': p.quantidade_pavimentos != null ? p.quantidade_pavimentos : '',
         'Área construída (m²)': p.area_construida != null ? p.area_construida : '',
         'Altura da edificação (m)': p.altura_edificacao != null ? p.altura_edificacao : '',
+        'OBM mais próxima da edificação': (omeMaisProxima(p) || {}).nome || '',
+        'Edificação → OBM, em linha reta (m)': omeMaisProxima(p) ? Math.round(omeMaisProxima(p).distancia) : '',
         'Cadastrado por': p.cadastrado_por || '',
         'Data de cadastro': p.timestamp ? new Date(p.timestamp).toLocaleString('pt-BR') : '',
         'ID': p.id
@@ -394,16 +435,21 @@
     if (podeVisualizarLista(session)) show(elBtnExportar); else hide(elBtnExportar);
 
     var filtrados = todosOsPontos.filter(passaNoFiltro).map(function (p) {
-      p._distancia = userLoc ? distanciaMetros(userLoc.lat, userLoc.lng, p.lat, p.lng) : null;
+      p._distancia = userLoc && coordValida(p.lat, p.lng) ? distanciaMetros(userLoc.lat, userLoc.lng, Number(p.lat), Number(p.lng)) : null;
       return p;
     });
 
     if (userLoc) {
-      filtrados.sort(function (a, b) { return a._distancia - b._distancia; });
+      filtrados.sort(function (a, b) {
+        if (a._distancia == null) return b._distancia == null ? 0 : 1;
+        if (b._distancia == null) return -1;
+        return a._distancia - b._distancia;
+      });
     } else {
       filtrados.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
     }
 
+    renderObmVoce();
     renderTabela(filtrados, session);
   }
 
