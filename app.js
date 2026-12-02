@@ -1123,8 +1123,23 @@ function wireCadastroModal() {
       return;
     }
     if (!capacidade || Number(capacidade) < 0) {
-      formError.textContent = 'Informe a capacidade da RTI em litros (0 é aceito, para imóveis sem reserva).';
+      formError.textContent = 'Informe a capacidade da RTI em litros.';
       show(formError);
+      return;
+    }
+    // Determinação do CAT Sertão (02/12/2026): o MOCI só registra ocupações
+    // com RTI. Com 0 L o militar confirma que não há reserva (para não
+    // confundir com erro de digitação) e o cadastro é recusado de qualquer forma.
+    if (Number(capacidade) === 0) {
+      const semRti = window.confirm(
+        'Você informou RTI de 0 L.\n\n' +
+        'Confirma que esta ocupação NÃO tem reserva técnica de incêndio?\n\n' +
+        'OK = confirmo que não tem RTI · Cancelar = corrigir a capacidade');
+      formError.textContent = semRti
+        ? 'Cadastro não permitido: o MOCI só registra ocupações com reserva técnica de incêndio (RTI). Ocupação sem RTI não deve ser cadastrada.'
+        : 'Corrija a capacidade da RTI, em litros.';
+      show(formError);
+      document.getElementById('input-capacidade').focus();
       return;
     }
 
@@ -1198,13 +1213,6 @@ function wireCadastroModal() {
       'Pelo COSCIP (arts. 100 e 101), toda edificação com RTI tem recalque, no passeio ou na fachada.\n\n' +
       'Clique em OK para salvar assim mesmo, ou em Cancelar para marcar o recalque.')) {
       checkRecalque.focus();
-      return;
-    }
-    if ((temSprinkler || temHidrantes || temRecalque) && rtiLitros === 0 && !window.confirm(
-      (temSprinkler ? 'Sprinklers marcados' : temHidrantes ? 'Hidrantes marcados' : 'Recalque marcado') + ', mas a RTI está em 0 L.\n\n' +
-      'Pelo COSCIP (art. 57), todo sistema de hidrantes, mangotinhos ou chuveiros automáticos tem reserva técnica de incêndio.\n\n' +
-      'Clique em OK para salvar assim mesmo, ou em Cancelar para informar a capacidade.')) {
-      document.getElementById('input-capacidade').focus();
       return;
     }
 

@@ -226,8 +226,9 @@ function validarDadosRTI_(body) {
   if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
     return { erro: 'Coordenadas inválidas.' };
   }
-  if (capacidade < 0) {
-    return { erro: 'A capacidade da RTI não pode ser negativa.' };
+  // Determinação do CAT Sertão (02/12/2026): ocupação sem RTI não entra no MOCI.
+  if (capacidade <= 0) {
+    return { erro: 'Cadastro não permitido: o MOCI só registra ocupações com reserva técnica de incêndio (RTI). Informe a capacidade em litros (maior que 0).' };
   }
 
   // Endereço estruturado, obrigatório desde esta versão (tanto para cadastro

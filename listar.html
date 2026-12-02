@@ -112,7 +112,9 @@
     { cidade: 'Ouricuri', nome: 'Ouricuri — 5º GB 4ª SB', lat: -7.881320, lng: -40.082702 },
     { cidade: 'Petrolina', nome: 'Petrolina — 4º GB (sede/1ª SB)', lat: -9.390334, lng: -40.510325 },
     { cidade: 'Santa Maria da Boa Vista', nome: 'Santa Maria da Boa Vista — 4º GB 2ª SB', lat: -8.769837, lng: -39.763344 },
-    { cidade: 'Serra Talhada', nome: 'Serra Talhada — 3º GB (sede/1ª SB)', lat: -7.987167, lng: -38.311566 },
+    // Serra Talhada: quartel novo do 3º GB, coordenadas confirmadas pelo
+    // CAT Sertão em 02/12/2026 (antes: -7.987167, -38.311566, ~790 m ao sul).
+    { cidade: 'Serra Talhada', nome: 'Serra Talhada — 3º GB (sede/1ª SB)', lat: -7.980168, lng: -38.310329 },
     { cidade: 'Afogados da Ingazeira', nome: 'Afogados da Ingazeira — 3º GB 2ª SB', lat: -7.708544, lng: -37.605155 },
     { cidade: 'São José do Egito', nome: 'São José do Egito — 3º GB 3ª SB', lat: -7.472185, lng: -37.274272 },
     { cidade: 'Petrolândia', nome: 'Petrolândia — 3º GB 4ª SB', lat: -8.987030, lng: -38.221655 }
@@ -164,8 +166,8 @@
 
   // Recebe a localização de origem (não o OCI da linha): o chefe da
   // guarnição em deslocamento precisa comparar, a partir de onde ele está
-  // agora, se o ponto de água mais rápido é o OCI da linha ou o quartel
-  // mais próximo — por isso a distância do quartel também é medida a
+  // agora, se o ponto de água mais rápido é o OCI da linha ou a OBM
+  // mais próxima — por isso a distância da OBM também é medida a
   // partir do GPS do dispositivo, e não do OCI.
   function omeMaisProxima(origem) {
     if (!origem || !OMES.length) return null;
@@ -247,7 +249,7 @@
     elResumo.textContent = 'Mostrando ' + visiveis.length + ' de ' + totalTxt + distTxt + '.';
 
     var thead = '<thead><tr>' +
-      '<th>Nome</th><th>Endereço</th><th>Distância</th><th>Dist. Quartel mais próx.</th><th>Quartel</th><th>Capacidade RTI</th><th>Recalque e hidrantes</th><th>Sprinklers</th><th>Caldeira</th><th>AVCB</th>' +
+      '<th>Nome</th><th>Endereço</th><th>Distância</th><th>Dist. OBM mais próx.</th><th>OBM</th><th>Capacidade RTI</th><th>Recalque e hidrantes</th><th>Sprinklers</th><th>Caldeira</th><th>AVCB</th>' +
       (mostrarCadastrado ? '<th>Cadastrado por</th>' : '') +
       (mostrarEditar ? '<th></th><th></th>' : '') +
       '</tr></thead>';
@@ -259,7 +261,7 @@
         '<td class="td-endereco">' + escapeHtml(enderecoDisplay(p)) + '</td>' +
         '<td class="td-distancia">' + fmtDistancia(p._distancia) + '</td>' +
         '<td class="td-distancia" title="' + (ome ? escapeHtml(ome.nome) : '') + '">' + fmtDistancia(ome && ome.distancia) + '</td>' +
-        '<td>' + (ome ? 'Quartel ' + escapeHtml(ome.cidade) : '—') + '</td>' +
+        '<td>' + (ome ? 'OBM ' + escapeHtml(ome.cidade) : '—') + '</td>' +
         '<td class="td-distancia">' + fmtNumberBR(p.capacidade_litros, 0) + ' L</td>' +
         '<td>' + escapeHtml(listaHidrantes(p)) + '</td>' +
         '<td>' + (p.possui_sprinkler === 'SIM' ? 'Sim' : 'Não') + '</td>' +
