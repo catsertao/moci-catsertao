@@ -67,7 +67,7 @@
     <p id="obm-voce" class="listar-obm-voce"></p>
     <p class="listar-aviso">Distâncias em linha reta: não são trajeto pelas vias nem tempo de deslocamento.
       <strong>“Distância de você”</strong> parte do aparelho usado na consulta, que pode estar longe do local da ocorrência.
-      <strong>“OBM mais próxima da edificação”</strong> parte da localização cadastrada da edificação e considera só as OBMs cadastradas no MOCI (área do CAT Sertão).
+      <strong>“OBM mais próxima da edificação”</strong> é escolhida pela localização cadastrada da edificação, entre as OBMs cadastradas no MOCI (área do CAT Sertão); <strong>“Você → essa OBM”</strong> é a distância do aparelho até ela.
       A OBM mais próxima não define a área de atendimento nem o despacho.</p>
     <p id="listar-resumo" class="listar-resumo"></p>
 
@@ -286,7 +286,7 @@
     elResumo.textContent = 'Mostrando ' + visiveis.length + ' de ' + totalTxt + distTxt + '.';
 
     var thead = '<thead><tr>' +
-      '<th>Nome</th><th>Endereço</th><th>Distância de você</th><th>OBM mais próxima da edificação</th><th>Edificação → OBM</th><th>Capacidade RTI</th><th>Recalque e hidrantes</th><th>Sprinklers</th><th>Caldeira</th><th>AVCB</th>' +
+      '<th>Nome</th><th>Endereço</th><th>Distância de você</th><th>OBM mais próxima da edificação</th><th>Você → essa OBM</th><th>Capacidade RTI</th><th>Recalque e hidrantes</th><th>Sprinklers</th><th>Caldeira</th><th>AVCB</th>' +
       (mostrarCadastrado ? '<th>Cadastrado por</th>' : '') +
       (mostrarEditar ? '<th></th><th></th>' : '') +
       '</tr></thead>';
@@ -294,12 +294,15 @@
     var tbody = '<tbody>' + visiveis.map(function (p) {
       // Calculada a partir da edificação desta linha, nunca do GPS de quem consulta.
       var ome = omeMaisProxima(p);
+      // Distância do aparelho até a OBM desta linha (a mais próxima da edificação).
+      var omePt = ome && OMES.filter(function (o) { return o.nome === ome.nome; })[0];
+      var voceObm = userLoc && omePt ? distanciaMetros(userLoc.lat, userLoc.lng, omePt.lat, omePt.lng) : null;
       return '<tr>' +
         '<td class="td-nome" title="' + escapeHtml(p.nome) + '">' + escapeHtml(p.nome) + '</td>' +
         '<td class="td-endereco">' + escapeHtml(enderecoDisplay(p)) + '</td>' +
         '<td class="td-distancia">' + fmtDistancia(p._distancia) + '</td>' +
         '<td>' + (ome ? escapeHtml(ome.nome) : 'indisponível') + '</td>' +
-        '<td class="td-distancia">' + fmtDistancia(ome && ome.distancia) + '</td>' +
+        '<td class="td-distancia">' + fmtDistancia(voceObm) + '</td>' +
         '<td class="td-distancia">' + fmtNumberBR(p.capacidade_litros, 0) + ' L</td>' +
         '<td>' + escapeHtml(listaHidrantes(p)) + '</td>' +
         '<td>' + (p.possui_sprinkler === 'SIM' ? 'Sim' : 'Não') + '</td>' +
