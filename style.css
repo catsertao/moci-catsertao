@@ -245,6 +245,9 @@ main.map-area{ position:relative; flex:1 1 auto; min-height:0; width:100%; }
 
 /* ===== Rodapé ===== */
 footer.bottom{ background:var(--navy); color:#c8cde0; flex:0 0 auto; }
+footer.bottom .creditos{ display:inline-block; margin-top:2px; font-size:.92em; opacity:.9; }
+.listar-obm-voce{ margin:0 0 6px; padding:8px 12px; border-left:4px solid var(--navy); background:rgba(27,42,94,.06); border-radius:6px; font-size:14px; line-height:1.4; }
+.listar-aviso{ margin:0 0 10px; font-size:12.5px; line-height:1.45; color:var(--muted); }
 .bottom-inner{ padding:10px 16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11.5px; max-width:1180px; margin:0 auto; }
 .bottom-inner img{ width:26px; height:26px; object-fit:contain; background:#fff; border-radius:6px; padding:2px; }
 .bottom-text{ line-height:1.4; }
